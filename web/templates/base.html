@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Selfbox{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <a href="/" class="logo">✨ Selfbox</a>
+                <nav class="nav">
+                    <a href="/" class="nav-link">ホーム</a>
+                    <a href="/timeline" class="nav-link">タイムライン</a>
+                    <a href="/settings" class="nav-link">設定</a>
+                    <div class="flex gap-1">
+                        <a href="/new/self-talk" class="btn btn-primary btn-icon" title="音声日記">🎙️</a>
+                        <a href="/new/image-reaction" class="btn btn-primary btn-icon" title="画像反応">🖼️</a>
+                        <a href="/new/music-reaction" class="btn btn-primary btn-icon" title="音楽反応">🎵</a>
+                        <a href="/new/text-reaction" class="btn btn-primary btn-icon" title="文章反応">📝</a>
+                    </div>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

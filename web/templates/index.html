@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}Selfbox - ホーム{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="page-header">
+        <h1 class="page-title">あなたの思考と感情の記録箱</h1>
+        <p class="page-subtitle">音声、画像、音楽、文章への反応を簡単に記録</p>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats" id="stats">
+        <div class="stat-card">
+            <div class="stat-value" id="stat-total">0</div>
+            <div class="stat-label">総記録数</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="stat-self-talk">0</div>
+            <div class="stat-label">音声日記</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="stat-reactions">0</div>
+            <div class="stat-label">リアクション</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-value" id="stat-this-week">0</div>
+            <div class="stat-label">今週の記録</div>
+        </div>
+    </div>
+
+    <!-- Entry Types -->
+    <div class="entry-types">
+        <a href="/new/self-talk" class="entry-type-card">
+            <div class="entry-type-icon">🎙️</div>
+            <h3 class="entry-type-title">音声日記</h3>
+            <p class="entry-type-desc">日々の思考や感情を音声で記録</p>
+        </a>
+
+        <a href="/new/image-reaction" class="entry-type-card">
+            <div class="entry-type-icon">🖼️</div>
+            <h3 class="entry-type-title">画像反応</h3>
+            <p class="entry-type-desc">心に響いた画像への感想を記録</p>
+        </a>
+
+        <a href="/new/music-reaction" class="entry-type-card">
+            <div class="entry-type-icon">🎵</div>
+            <h3 class="entry-type-title">音楽反応</h3>
+            <p class="entry-type-desc">音楽から得た感情や気づきを記録</p>
+        </a>
+
+        <a href="/new/text-reaction" class="entry-type-card">
+            <div class="entry-type-icon">📝</div>
+            <h3 class="entry-type-title">文章反応</h3>
+            <p class="entry-type-desc">読んだ文章への考察や違和感を記録</p>
+        </a>
+    </div>
+
+    <!-- Recent Entries -->
+    <div class="mt-4">
+        <div class="flex-between mb-3">
+            <h2>最近の記録</h2>
+            <a href="/timeline" class="btn btn-secondary">すべて表示</a>
+        </div>
+        <div id="recent-entries" class="grid">
+            <div class="card text-center">
+                <p class="text-muted">読み込み中...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Tags -->
+    <div class="mt-4">
+        <h3 class="mb-2">よく使うタグ</h3>
+        <div id="recent-tags" class="tags-container">
+            <span class="tag">読み込み中...</span>
+        </div>
+    </div>
+</div>
+
+<script>
+// Load stats
+async function loadStats() {
+    try {
+        const response = await fetch('/api/stats');
+        const stats = await response.json();
+
+        document.getElementById('stat-total').textContent = stats.total || 0;
+        document.getElementById('stat-self-talk').textContent = stats.by_kind.self_talk || 0;
+
+        const reactions = (stats.by_kind.image_reaction || 0) +
+                         (stats.by_kind.music_reaction || 0) +
+                         (stats.by_kind.text_reaction || 0);
+        document.getElementById('stat-reactions').textContent = reactions;
+
+        // Calculate this week entries
+        const response2 = await fetch('/api/entries');
+        const entries = await response2.json();
+        const weekAgo = new Date();
+        weekAgo.setDate(weekAgo.getDate() - 7);
+        const thisWeek = entries.filter(e => new Date(e.ts) > weekAgo).length;
+        document.getElementById('stat-this-week').textContent = thisWeek;
+
+        // Display recent tags
+        if (stats.recent_tags && stats.recent_tags.length > 0) {
+            const tagsHtml = stats.recent_tags.map(([tag, count]) =>
+                `<span class="tag tag-primary">${tag} (${count})</span>`
+            ).join('');
+            document.getElementById('recent-tags').innerHTML = tagsHtml;
+        } else {
+            document.getElementById('recent-tags').innerHTML = '<span class="text-muted">タグがまだありません</span>';
+        }
+    } catch (error) {
+        console.error('Error loading stats:', error);
+    }
+}
+
+// Load recent entries
+async function loadRecentEntries() {
+    try {
+        const response = await fetch('/api/entries?limit=6');
+        const entries = await response.json();
+
+        if (entries.length === 0) {
+            document.getElementById('recent-entries').innerHTML = `
+                <div class="card text-center">
+                    <p class="text-muted">まだ記録がありません</p>
+                    <p class="text-muted">上のカードから記録を始めましょう</p>
+                </div>
+            `;
+            return;
+        }
+
+        const entriesHtml = entries.map(entry => {
+            const date = new Date(entry.ts);
+            const dateStr = date.toLocaleDateString('ja-JP', {
+                month: 'short',
+                day: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            const kindLabels = {
+                'self_talk': '🎙️ 音声日記',
+                'image_reaction': '🖼️ 画像',
+                'music_reaction': '🎵 音楽',
+                'text_reaction': '📝 文章'
+            };
+
+            const valenceClass = entry.valence === 'positive' ? 'badge-positive' :
+                                 entry.valence === 'negative' ? 'badge-negative' :
+                                 'badge-mixed';
+
+            const tagsHtml = entry.tags && entry.tags.length > 0
+                ? entry.tags.slice(0, 3).map(tag => `<span class="tag">${tag}</span>`).join('')
+                : '';
+
+            return `
+                <a href="/entry/${entry.id}" class="card" style="text-decoration: none;">
+                    <div class="card-header">
+                        <div class="flex-between">
+                            <span class="badge ${valenceClass}">${entry.valence}</span>
+                            <span class="text-muted" style="font-size: 0.75rem;">${dateStr}</span>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-2">
+                            <strong>${kindLabels[entry.kind] || entry.kind}</strong>
+                        </div>
+                        <p class="text-muted" style="font-size: 0.875rem; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
+                            ${entry.summary || ''}
+                        </p>
+                    </div>
+                    ${tagsHtml ? `<div class="card-footer"><div class="tags-container">${tagsHtml}</div></div>` : ''}
+                </a>
+            `;
+        }).join('');
+
+        document.getElementById('recent-entries').innerHTML = entriesHtml;
+    } catch (error) {
+        console.error('Error loading recent entries:', error);
+        document.getElementById('recent-entries').innerHTML = `
+            <div class="card text-center">
+                <p class="text-muted">読み込みエラー</p>
+            </div>
+        `;
+    }
+}
+
+// Initialize
+loadStats();
+loadRecentEntries();
+</script>
+{% endblock %}

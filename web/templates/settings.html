@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}設定 - Selfbox{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+    <div class="page-header">
+        <h1 class="page-title">⚙️ 設定</h1>
+        <p class="page-subtitle">Selfboxの設定を管理</p>
+    </div>
+
+    <!-- API Key Settings -->
+    <div class="card mb-3">
+        <h2 style="font-size: 1.25rem; margin-bottom: 1rem;">🔑 OpenAI APIキー</h2>
+        <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 1.5rem;">
+            音声ファイルの自動文字起こし機能を使用するには、OpenAI APIキーが必要です。
+        </p>
+
+        <div id="api-key-status" class="mb-3" style="padding: 1rem; border-radius: var(--radius); background: var(--bg-tertiary);">
+            <div class="flex gap-1" style="align-items: center;">
+                <span id="status-icon">⏳</span>
+                <span id="status-text">確認中...</span>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">APIキー</label>
+            <input type="password" id="api-key-input" class="form-input" placeholder="sk-...">
+            <div class="form-hint">
+                APIキーはブラウザのセッションに保存されます（ブラウザを閉じると消えます）
+            </div>
+        </div>
+
+        <div class="flex gap-2">
+            <button id="save-api-key" class="btn btn-primary">保存</button>
+            <button id="clear-api-key" class="btn btn-secondary">クリア</button>
+        </div>
+
+        <div class="mt-3" style="padding: 1rem; border-radius: var(--radius); background: rgba(99, 102, 241, 0.05); border: 1px solid rgba(99, 102, 241, 0.2);">
+            <p style="font-size: 0.875rem; margin: 0; color: var(--text-secondary);">
+                💡 <strong>APIキーの取得方法：</strong><br>
+                1. <a href="https://platform.openai.com/" target="_blank" style="color: var(--primary);">OpenAI Platform</a> にアクセス<br>
+                2. アカウント作成・ログイン<br>
+                3. 「API Keys」ページでキーを生成
+            </p>
+        </div>
+    </div>
+
+    <!-- Server Control -->
+    <div class="card">
+        <h2 style="font-size: 1.25rem; margin-bottom: 1rem;">🖥️ サーバー管理</h2>
+
+        <div class="mb-3">
+            <p class="text-muted" style="font-size: 0.875rem;">
+                サーバーを停止すると、このWebアプリケーションが終了します。
+            </p>
+        </div>
+
+        <button id="shutdown-btn" class="btn btn-secondary" style="background: var(--error); color: white;">
+            🛑 サーバーを停止
+        </button>
+    </div>
+
+    <div class="mt-3">
+        <a href="/" class="btn btn-secondary">← ホームに戻る</a>
+    </div>
+</div>
+
+<script>
+// Check API key status
+async function checkApiKeyStatus() {
+    try {
+        const response = await fetch('/api/settings/apikey');
+        const data = await response.json();
+
+        const statusIcon = document.getElementById('status-icon');
+        const statusText = document.getElementById('status-text');
+        const statusDiv = document.getElementById('api-key-status');
+
+        if (data.has_key) {
+            statusIcon.textContent = '✅';
+            statusText.textContent = `APIキーが設定されています (${data.source === 'session' ? 'セッション' : '環境変数'})`;
+            statusDiv.style.background = 'rgba(16, 185, 129, 0.1)';
+            statusDiv.style.border = '1px solid rgba(16, 185, 129, 0.3)';
+        } else {
+            statusIcon.textContent = '❌';
+            statusText.textContent = 'APIキーが設定されていません';
+            statusDiv.style.background = 'rgba(239, 68, 68, 0.1)';
+            statusDiv.style.border = '1px solid rgba(239, 68, 68, 0.3)';
+        }
+    } catch (error) {
+        console.error('Error checking API key status:', error);
+    }
+}
+
+// Save API key
+document.getElementById('save-api-key').addEventListener('click', async () => {
+    const apiKey = document.getElementById('api-key-input').value.trim();
+
+    if (!apiKey) {
+        showToast('APIキーを入力してください', 'error');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/settings/apikey', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ api_key: apiKey })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showToast('APIキーを保存しました', 'success');
+            document.getElementById('api-key-input').value = '';
+            checkApiKeyStatus();
+        } else {
+            showToast('保存に失敗しました', 'error');
+        }
+    } catch (error) {
+        console.error('Error saving API key:', error);
+        showToast('エラーが発生しました', 'error');
+    }
+});
+
+// Clear API key
+document.getElementById('clear-api-key').addEventListener('click', async () => {
+    if (!confirm('APIキーをクリアしますか？')) {
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/settings/apikey', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ api_key: '' })
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showToast('APIキーをクリアしました', 'success');
+            checkApiKeyStatus();
+        } else {
+            showToast('クリアに失敗しました', 'error');
+        }
+    } catch (error) {
+        console.error('Error clearing API key:', error);
+        showToast('エラーが発生しました', 'error');
+    }
+});
+
+// Shutdown server
+document.getElementById('shutdown-btn').addEventListener('click', async () => {
+    if (!confirm('本当にサーバーを停止しますか？')) {
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/shutdown', {
+            method: 'POST'
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showToast('サーバーを停止しています...', 'success');
+            setTimeout(() => {
+                document.body.innerHTML = `
+                    <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; text-align: center;">
+                        <h1 style="font-size: 3rem; margin-bottom: 1rem;">👋</h1>
+                        <h2>Selfboxを停止しました</h2>
+                        <p style="color: var(--text-muted);">このタブを閉じても大丈夫です</p>
+                    </div>
+                `;
+            }, 1000);
+        }
+    } catch (error) {
+        console.error('Shutdown error:', error);
+    }
+});
+
+function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+
+// Initialize
+checkApiKeyStatus();
+</script>
+{% endblock %}

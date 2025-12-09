@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+
+{% block title %}{{ entry.id }} - Selfbox{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+    <div class="mb-3">
+        <a href="/timeline" class="btn btn-secondary">← タイムラインに戻る</a>
+    </div>
+
+    <article class="card" style="padding: 2.5rem;">
+        <!-- Header -->
+        <header style="margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 2px solid var(--border-light);">
+            <div class="flex-between" style="margin-bottom: 1rem;">
+                <h1 style="margin: 0; font-size: 1.75rem;">
+                    {% if entry.kind == 'self_talk' %}
+                        🎙️ 音声日記
+                    {% elif entry.kind == 'image_reaction' %}
+                        🖼️ 画像への反応
+                    {% elif entry.kind == 'music_reaction' %}
+                        🎵 音楽への反応
+                    {% elif entry.kind == 'text_reaction' %}
+                        📝 文章への反応
+                    {% endif %}
+                </h1>
+                <span class="badge {% if entry.valence == 'positive' %}badge-positive{% elif entry.valence == 'negative' %}badge-negative{% else %}badge-mixed{% endif %}">
+                    {{ entry.valence }}
+                </span>
+            </div>
+
+            <div class="flex-between" style="align-items: center;">
+                <div class="text-muted" style="font-size: 0.875rem;">
+                    <span>📅 {{ entry.ts[:10] }}</span>
+                    <span style="margin-left: 1rem;">🕒 {{ entry.ts[11:16] }}</span>
+                    {% if entry.intensity %}
+                        <span style="margin-left: 1rem;">💪 強度: {{ entry.intensity }}/10</span>
+                    {% endif %}
+                    {% if entry.mood %}
+                        <span style="margin-left: 1rem;">😊 気分: {{ entry.mood }}/10</span>
+                    {% endif %}
+                </div>
+                <div class="text-muted" style="font-size: 0.75rem;">
+                    ID: {{ entry.id }}
+                </div>
+            </div>
+
+            {% if entry.tags %}
+                <div class="tags-container" style="margin-top: 1rem;">
+                    {% for tag in entry.tags %}
+                        <span class="tag tag-primary">{{ tag }}</span>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </header>
+
+        <!-- Media/Source Info -->
+        {% if entry.kind == 'music_reaction' and entry.music_title %}
+            <div style="background: var(--bg-tertiary); padding: 1.5rem; border-radius: var(--radius-lg); margin-bottom: 2rem;">
+                <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-muted);">🎵 音楽情報</h3>
+                <p style="margin: 0; font-size: 1.125rem; font-weight: 600;">{{ entry.music_title }}</p>
+            </div>
+        {% endif %}
+
+        {% if entry.kind == 'text_reaction' and entry.source_title %}
+            <div style="background: var(--bg-tertiary); padding: 1.5rem; border-radius: var(--radius-lg); margin-bottom: 2rem;">
+                <h3 style="font-size: 1rem; font-weight: 600; margin-bottom: 0.5rem; color: var(--text-muted);">📝 参照元</h3>
+                <p style="margin: 0; font-size: 1.125rem; font-weight: 600;">{{ entry.source_title }}</p>
+            </div>
+        {% endif %}
+
+        {% if entry.media_file %}
+            <div style="margin-bottom: 2rem; text-align: center;">
+                <img src="/{{ entry.media_file }}" alt="反応した画像"
+                     style="max-width: 100%; border-radius: var(--radius-lg); box-shadow: var(--shadow-lg);">
+            </div>
+        {% endif %}
+
+        <!-- Content -->
+        <div style="line-height: 1.8; font-size: 1.0625rem;">
+            <div id="markdown-content">
+                {{ content | safe }}
+            </div>
+        </div>
+    </article>
+
+    <!-- Actions -->
+    <div class="flex gap-2" style="margin-top: 2rem;">
+        <a href="/timeline" class="btn btn-secondary">← タイムライン</a>
+        <a href="/" class="btn btn-secondary">🏠 ホーム</a>
+    </div>
+</div>
+
+<script>
+// Simple markdown-like rendering
+function renderMarkdown(text) {
+    // Split by --- (YAML front matter)
+    const parts = text.split('---');
+    let content = parts.length > 2 ? parts.slice(2).join('---') : text;
+
+    // Convert markdown-style headers
+    content = content.replace(/^### (.+)$/gm, '<h3 style="font-size: 1.25rem; font-weight: 600; margin-top: 2rem; margin-bottom: 1rem; color: var(--text-primary);">$1</h3>');
+    content = content.replace(/^## (.+)$/gm, '<h2 style="font-size: 1.5rem; font-weight: 600; margin-top: 2rem; margin-bottom: 1rem; color: var(--text-primary);">$1</h2>');
+    content = content.replace(/^# (.+)$/gm, '<h1 style="font-size: 1.75rem; font-weight: 700; margin-top: 2rem; margin-bottom: 1rem;">$1</h1>');
+
+    // Convert line breaks to paragraphs
+    const paragraphs = content.split('\n\n').filter(p => p.trim());
+    content = paragraphs.map(p => {
+        p = p.trim();
+        if (p.startsWith('<h')) return p;
+        return `<p style="margin-bottom: 1rem; color: var(--text-secondary);">${p.replace(/\n/g, '<br>')}</p>`;
+    }).join('');
+
+    return content;
+}
+
+const markdownContent = document.getElementById('markdown-content');
+if (markdownContent) {
+    const rawText = markdownContent.textContent;
+    markdownContent.innerHTML = renderMarkdown(rawText);
+}
+</script>
+{% endblock %}

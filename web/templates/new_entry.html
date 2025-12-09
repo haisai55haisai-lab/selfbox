@@ -1,0 +1,420 @@
+{% extends "base.html" %}
+
+{% block title %}新しい記録 - Selfbox{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+    <div class="page-header">
+        <h1 class="page-title" id="page-title">新しい記録</h1>
+        <p class="page-subtitle" id="page-subtitle"></p>
+    </div>
+
+    <form id="entry-form" class="card">
+        <!-- Self-talk specific fields -->
+        <div id="self-talk-fields" style="display: none;">
+            <div class="form-group">
+                <label class="form-label">音声ファイル</label>
+                <div class="upload-area" id="audio-upload-area">
+                    <div class="upload-icon">🎙️</div>
+                    <div class="upload-text">音声ファイルをドラッグ＆ドロップ</div>
+                    <div class="upload-hint">または、クリックしてファイルを選択</div>
+                </div>
+                <input type="file" id="audio-file" accept="audio/*" style="display: none;">
+                <div id="audio-filename" class="mt-2 text-muted"></div>
+                <div id="transcription-status" class="mt-2" style="display: none;">
+                    <div class="flex gap-1" style="align-items: center;">
+                        <span class="loading"></span>
+                        <span>文字起こし中...</span>
+                    </div>
+                </div>
+                <button type="button" id="transcribe-btn" class="btn btn-secondary mt-2" style="display: none;">
+                    🎯 自動文字起こし
+                </button>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">気分 (1-10)</label>
+                <div class="flex gap-1" style="align-items: center;">
+                    <input type="range" id="mood" min="1" max="10" value="5" class="form-input" style="flex: 1;">
+                    <span id="mood-value" style="font-weight: 600; font-size: 1.5rem; min-width: 3rem; text-align: center;">5</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Image reaction specific fields -->
+        <div id="image-reaction-fields" style="display: none;">
+            <div class="form-group">
+                <label class="form-label">画像ファイル *</label>
+                <div class="upload-area" id="image-upload-area">
+                    <div class="upload-icon">🖼️</div>
+                    <div class="upload-text">画像をドラッグ＆ドロップ</div>
+                    <div class="upload-hint">または、クリックしてファイルを選択</div>
+                </div>
+                <input type="file" id="image-file" accept="image/*" style="display: none;" required>
+                <div id="image-preview" class="mt-2"></div>
+            </div>
+        </div>
+
+        <!-- Music reaction specific fields -->
+        <div id="music-reaction-fields" style="display: none;">
+            <div class="form-group">
+                <label class="form-label">曲名</label>
+                <input type="text" id="music-title" class="form-input" placeholder="例: Bohemian Rhapsody">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">アーティスト</label>
+                <input type="text" id="music-artist" class="form-input" placeholder="例: Queen">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">URL（Spotify、YouTubeなど）</label>
+                <input type="url" id="music-url" class="form-input" placeholder="https://">
+            </div>
+        </div>
+
+        <!-- Text reaction specific fields -->
+        <div id="text-reaction-fields" style="display: none;">
+            <div class="form-group">
+                <label class="form-label">元記事のタイトル</label>
+                <input type="text" id="source-title" class="form-input" placeholder="記事やブログのタイトル">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">著者名</label>
+                <input type="text" id="source-author" class="form-input" placeholder="著者名">
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">URL</label>
+                <input type="url" id="source-url" class="form-input" placeholder="https://">
+            </div>
+        </div>
+
+        <!-- Common fields for reactions -->
+        <div id="reaction-fields" style="display: none;">
+            <div class="form-group">
+                <label class="form-label">感情の方向性</label>
+                <select id="valence" class="form-select">
+                    <option value="positive">Positive（ポジティブ）</option>
+                    <option value="mixed" selected>Mixed（複雑）</option>
+                    <option value="negative">Negative（ネガティブ）</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label class="form-label">感情の強度 (1-10)</label>
+                <div class="flex gap-1" style="align-items: center;">
+                    <input type="range" id="intensity" min="1" max="10" value="5" class="form-input" style="flex: 1;">
+                    <span id="intensity-value" style="font-weight: 600; font-size: 1.5rem; min-width: 3rem; text-align: center;">5</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Common fields for all types -->
+        <div class="form-group">
+            <label class="form-label">内容 *</label>
+            <textarea id="text-content" class="form-textarea" placeholder="あなたの思考、感情、反応を自由に書いてください..." required></textarea>
+            <div class="form-hint">音声で録音した内容を文字起こしして貼り付けることもできます</div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">タグ（カンマ区切り）</label>
+            <input type="text" id="tags" class="form-input" placeholder="例: 日記, 仕事, 思考">
+            <div class="form-hint">後で検索しやすくするためのキーワードを追加</div>
+        </div>
+
+        <div class="form-group">
+            <label class="form-label">日時（省略可）</label>
+            <input type="datetime-local" id="entry-date" class="form-input">
+            <div class="form-hint">空欄の場合は現在時刻が使用されます</div>
+        </div>
+
+        <div class="flex gap-2">
+            <button type="submit" class="btn btn-primary btn-large" style="flex: 1;">
+                <span id="submit-text">記録する</span>
+                <span id="submit-loading" style="display: none;">
+                    <span class="loading"></span> 保存中...
+                </span>
+            </button>
+            <a href="/" class="btn btn-secondary btn-large">キャンセル</a>
+        </div>
+    </form>
+</div>
+
+<script>
+const entryType = "{{ entry_type }}";
+let uploadedFiles = {};
+
+// Page titles and subtitles
+const pageInfo = {
+    'self-talk': {
+        title: '音声日記',
+        subtitle: '日々の思考や感情を記録しましょう',
+        icon: '🎙️'
+    },
+    'image-reaction': {
+        title: '画像への反応',
+        subtitle: '心に響いた画像への感想を記録しましょう',
+        icon: '🖼️'
+    },
+    'music-reaction': {
+        title: '音楽への反応',
+        subtitle: '音楽から得た感情や気づきを記録しましょう',
+        icon: '🎵'
+    },
+    'text-reaction': {
+        title: '文章への反応',
+        subtitle: '読んだ文章への考察や違和感を記録しましょう',
+        icon: '📝'
+    }
+};
+
+// Update page header
+if (pageInfo[entryType]) {
+    document.getElementById('page-title').textContent = pageInfo[entryType].icon + ' ' + pageInfo[entryType].title;
+    document.getElementById('page-subtitle').textContent = pageInfo[entryType].subtitle;
+}
+
+// Show relevant fields based on entry type
+if (entryType === 'self-talk') {
+    document.getElementById('self-talk-fields').style.display = 'block';
+} else {
+    document.getElementById('reaction-fields').style.display = 'block';
+
+    if (entryType === 'image-reaction') {
+        document.getElementById('image-reaction-fields').style.display = 'block';
+    } else if (entryType === 'music-reaction') {
+        document.getElementById('music-reaction-fields').style.display = 'block';
+    } else if (entryType === 'text-reaction') {
+        document.getElementById('text-reaction-fields').style.display = 'block';
+    }
+}
+
+// Mood/Intensity sliders
+const moodSlider = document.getElementById('mood');
+const moodValue = document.getElementById('mood-value');
+const intensitySlider = document.getElementById('intensity');
+const intensityValue = document.getElementById('intensity-value');
+
+if (moodSlider && moodValue) {
+    moodSlider.addEventListener('input', (e) => {
+        moodValue.textContent = e.target.value;
+    });
+}
+
+if (intensitySlider && intensityValue) {
+    intensitySlider.addEventListener('input', (e) => {
+        intensityValue.textContent = e.target.value;
+    });
+}
+
+// File upload handling
+let currentAudioFile = null;
+
+function setupFileUpload(areaId, inputId, fileType) {
+    const area = document.getElementById(areaId);
+    const input = document.getElementById(inputId);
+
+    if (!area || !input) return;
+
+    area.addEventListener('click', () => input.click());
+
+    area.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        area.classList.add('dragover');
+    });
+
+    area.addEventListener('dragleave', () => {
+        area.classList.remove('dragover');
+    });
+
+    area.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        area.classList.remove('dragover');
+
+        const files = e.dataTransfer.files;
+        if (files.length > 0) {
+            await handleFileUpload(files[0], fileType, inputId);
+        }
+    });
+
+    input.addEventListener('change', async (e) => {
+        if (e.target.files.length > 0) {
+            await handleFileUpload(e.target.files[0], fileType, inputId);
+        }
+    });
+}
+
+async function handleFileUpload(file, fileType, inputId) {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+        const response = await fetch('/api/upload', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            uploadedFiles[fileType] = result.path;
+
+            if (fileType === 'audio') {
+                currentAudioFile = file;
+                document.getElementById('audio-filename').textContent = `✓ ${file.name}`;
+                document.getElementById('transcribe-btn').style.display = 'inline-flex';
+            } else if (fileType === 'image') {
+                const preview = document.getElementById('image-preview');
+                preview.innerHTML = `
+                    <img src="${URL.createObjectURL(file)}"
+                         style="max-width: 100%; max-height: 300px; border-radius: var(--radius);">
+                    <p class="text-muted mt-1">✓ ${file.name}</p>
+                `;
+            }
+
+            showToast('ファイルをアップロードしました', 'success');
+        } else {
+            showToast('アップロードに失敗しました', 'error');
+        }
+    } catch (error) {
+        console.error('Upload error:', error);
+        showToast('アップロードエラー', 'error');
+    }
+}
+
+// Audio transcription
+document.getElementById('transcribe-btn')?.addEventListener('click', async () => {
+    if (!currentAudioFile) {
+        showToast('音声ファイルを選択してください', 'error');
+        return;
+    }
+
+    const transcribeBtn = document.getElementById('transcribe-btn');
+    const transcriptionStatus = document.getElementById('transcription-status');
+    const textContent = document.getElementById('text-content');
+
+    // Show loading
+    transcribeBtn.style.display = 'none';
+    transcriptionStatus.style.display = 'block';
+
+    try {
+        const formData = new FormData();
+        formData.append('file', currentAudioFile);
+
+        const response = await fetch('/api/transcribe', {
+            method: 'POST',
+            body: formData
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            // Populate text area with transcription
+            textContent.value = result.text;
+            showToast('文字起こしが完了しました！', 'success');
+        } else {
+            showToast(result.error || '文字起こしに失敗しました', 'error');
+            transcribeBtn.style.display = 'inline-flex';
+        }
+    } catch (error) {
+        console.error('Transcription error:', error);
+        showToast('エラーが発生しました', 'error');
+        transcribeBtn.style.display = 'inline-flex';
+    } finally {
+        transcriptionStatus.style.display = 'none';
+    }
+});
+
+// Setup file uploads
+setupFileUpload('audio-upload-area', 'audio-file', 'audio');
+setupFileUpload('image-upload-area', 'image-file', 'image');
+
+// Form submission
+document.getElementById('entry-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const submitText = document.getElementById('submit-text');
+    const submitLoading = document.getElementById('submit-loading');
+    submitText.style.display = 'none';
+    submitLoading.style.display = 'inline-flex';
+
+    const data = {
+        type: entryType,
+        text: document.getElementById('text-content').value,
+        tags: document.getElementById('tags').value.split(',').map(t => t.trim()).filter(t => t),
+        date: document.getElementById('entry-date').value || null
+    };
+
+    // Add type-specific fields
+    if (entryType === 'self-talk') {
+        if (uploadedFiles.audio) data.audio_file = uploadedFiles.audio;
+        const mood = document.getElementById('mood');
+        if (mood) data.mood = parseInt(mood.value);
+    } else {
+        const valence = document.getElementById('valence');
+        const intensity = document.getElementById('intensity');
+        if (valence) data.valence = valence.value;
+        if (intensity) data.intensity = parseInt(intensity.value);
+
+        if (entryType === 'image-reaction') {
+            if (!uploadedFiles.image) {
+                showToast('画像ファイルを選択してください', 'error');
+                submitText.style.display = 'inline';
+                submitLoading.style.display = 'none';
+                return;
+            }
+            data.image_file = uploadedFiles.image;
+        } else if (entryType === 'music-reaction') {
+            data.music_title = document.getElementById('music-title').value;
+            data.music_artist = document.getElementById('music-artist').value;
+            data.music_url = document.getElementById('music-url').value;
+        } else if (entryType === 'text-reaction') {
+            data.source_title = document.getElementById('source-title').value;
+            data.source_author = document.getElementById('source-author').value;
+            data.source_url = document.getElementById('source-url').value;
+        }
+    }
+
+    try {
+        const response = await fetch('/api/create', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+            showToast('記録を保存しました！', 'success');
+            setTimeout(() => {
+                window.location.href = '/entry/' + result.id;
+            }, 1000);
+        } else {
+            showToast(result.error || '保存に失敗しました', 'error');
+            submitText.style.display = 'inline';
+            submitLoading.style.display = 'none';
+        }
+    } catch (error) {
+        console.error('Submit error:', error);
+        showToast('エラーが発生しました', 'error');
+        submitText.style.display = 'inline';
+        submitLoading.style.display = 'none';
+    }
+});
+
+function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+</script>
+{% endblock %}
